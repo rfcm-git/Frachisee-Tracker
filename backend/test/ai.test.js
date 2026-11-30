@@ -59,11 +59,11 @@ function memoryDb(tables) {
           if (state.head) return { data: null, count: total, error: null };
           out = clone(out);
           if (state.cols !== "*") out = out.map((row) => Object.fromEntries(state.cols.split(",").map((c) => [c, row[c]])));
-          if (state.single) return { data: out[0] || null, error: null };
-          return { data: out, count: state.count ? total : undefined, error: null };
+          if (state.single) return { data: out[0] || null, count: null, error: null };
+          return { data: out, count: state.count ? total : null, error: null };
         }
         const data = state.returning ? clone(out) : null;
-        return { data: state.single ? data?.[0] || null : data, error: null };
+        return { data: state.single ? data?.[0] || null : data, count: null, error: null };
       };
       const builder = {
         select(cols = "*", opts = {}) { if (state.write) state.returning = true; else { state.cols = cols; state.count = Boolean(opts.count); state.head = Boolean(opts.head); } return builder; },
@@ -461,6 +461,26 @@ describe("writing", () => {
     assert.equal(response.body.deleted, 1);
     assert.equal(db.tables.issues.length, 0);
     assert.equal(db.tables.api_changes[0].before[0].title, "Menu missing");
+  });
+
+  it("deletes stores, franchisees and onboarding by number or text id; undo brings a store back", async () => {
+    const store = await tool("delete_records", { table: "stores", ids: ["101"] });
+    assert.equal(store.status, 200);
+    assert.equal(store.body.deleted, 1);
+    assert.deepEqual(db.tables.stores.map((row) => row.id), [100]);
+    assert.equal((await tool("delete_records", { table: "onboarding", ids: [60] })).body.deleted, 1);
+    assert.equal((await tool("delete_records", { table: "franchisees", ids: [7, 999] })).body.notFound[0], 999);
+    assert.equal(db.tables.franchisees.length, 0);
+    const storeChange = db.tables.api_changes.find((change) => change.table_name === "stores");
+    assert.match(storeChange.actor, /^AI · /);
+    assert.equal((await call(`/api/ai-access/activity/${storeChange.id}/undo`, { method: "POST", cookie: cookieFor(1) })).status, 200);
+    assert.ok(db.tables.stores.some((row) => row.id === 101));
+  });
+
+  it("says plainly when none of the ids exist", async () => {
+    const response = await tool("delete_records", { table: "stores", ids: [9999] });
+    assert.equal(response.status, 404);
+    assert.deepEqual(response.body.error, { message: "No stores with those ids was found", code: "NOT_FOUND" });
   });
 });
 

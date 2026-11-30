@@ -18,15 +18,26 @@ const MAX_TEXT = 20_000;
 
 /* ------------------------------------------------------------------ helpers */
 
-const check = ({ data, error, count }) => {
+/**
+ * The rows of a database answer (throws on a database error). Supabase always includes `count` in the
+ * answer (null unless a count was asked for), so `count` must never decide what is returned here.
+ */
+const check = ({ data, error }) => {
   if (error) throw dbError(error);
-  return count === undefined ? data : { data, count };
+  return data;
+};
+
+/** Like check, for a query that asked for { count: "exact" }: returns { data, count }. */
+const checkWithCount = ({ data, error, count }) => {
+  if (error) throw dbError(error);
+  return { data, count: count ?? null };
 };
 
 const nowIso = () => new Date().toISOString();
 const sameTime = (a, b) => (!a && !b) || (a && b && new Date(a).getTime() === new Date(b).getTime());
 const conflict = (what) => new ApiError(409, `${what} was changed by someone else since you read it. Read it again, then retry.`, { code: "CONFLICT" });
 const notFound = (what) => new ApiError(404, `${what} was not found`, { code: "NOT_FOUND" });
+const noneFound = (table) => new ApiError(404, `No ${table} with those ids was found`, { code: "NOT_FOUND" });
 
 /** Script-like text is refused (the website also cleans text before showing it; this is a second guard). */
 const UNSAFE_TEXT = /<\s*\/?\s*(script|iframe|object|embed|svg|math|style|link|meta|img|template|form|input|base)\b|\bon[a-z]+\s*=|javascript\s*:|data\s*:\s*text\/html/i;
@@ -265,7 +276,7 @@ export const TOOLS = [
         if (!isColumnName(orderBy)) throw badRequest("order_by must be a column name");
         query = query.order(orderBy, { ascending: !descending });
       } else query = query.order("id", { ascending: true });
-      const { data, count } = check(await query.range(offset, offset + limit - 1));
+      const { data, count } = checkWithCount(await query.range(offset, offset + limit - 1));
       return { table, rows: data || [], total: count ?? null, limit, offset };
     },
   },
@@ -364,7 +375,7 @@ export const TOOLS = [
     async run(ctx, { table, ids }) {
       aiTable(table, { write: true });
       const before = check(await ctx.db.from(table).select("*").in("id", ids)) || [];
-      if (!before.length) throw notFound(`No ${table} with those ids`);
+      if (!before.length) throw noneFound(table);
       const gone = check(await ctx.db.from(table).delete().in("id", before.map((row) => row.id)).select()) || [];
       await recordChange(ctx.db, ctx.op, { action: "delete", table, before: gone, summary: `Deleted ${gone.map((row) => rowLabel(table, row)).join(", ")}` });
       const missing = ids.filter((id) => !gone.some((row) => String(row.id) === String(id)));
