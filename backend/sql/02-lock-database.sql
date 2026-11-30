@@ -11,7 +11,7 @@ declare
 begin
   foreach t in array array[
     'franchisees', 'stores', 'staff', 'issues', 'onboarding', 'call_logs',
-    'walmart', 'coverage_snapshots', 'app_settings', 'app_users'
+    'walmart', 'coverage_snapshots', 'app_settings', 'app_users', 'api_keys', 'api_changes'
   ] loop
     if to_regclass('public.' || t) is not null then
       execute format('revoke all on table public.%I from anon, authenticated', t);

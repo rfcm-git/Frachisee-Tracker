@@ -280,4 +280,32 @@ export async function updateAccount(id, fields) {
 
 export const deleteAccount = (id) => errorOf(request("DELETE", `/accounts/${encodeURIComponent(id)}`));
 
+/* --------------------------------------------------------------- AI access (admins) and the live change feed */
+
+/** The API's full address, e.g. https://tracker.example.com/api (what an AI connects to). */
+export const apiAddress = () => `${API_BASE || window.location.origin}/api`;
+
+/** Wraps a request so it returns { ...result } | { error }. */
+const settle = (promise) => promise.then((data) => data || {}, (error) => ({ error }));
+
+/** Returns { keys, enabled } | { error }. */
+export const fetchApiKeys = () => settle(request("GET", "/ai-access/keys"));
+/** fields = { name, access, expiresInDays }. Returns { key (shown once), record } | { error }. */
+export const createApiKey = (fields) => settle(request("POST", "/ai-access/keys", fields));
+/** fields = { name?, access?, active? }. Returns { record } | { error }. */
+export const updateApiKey = (id, fields) => settle(request("PATCH", `/ai-access/keys/${encodeURIComponent(id)}`, fields));
+export const deleteApiKey = (id) => errorOf(request("DELETE", `/ai-access/keys/${encodeURIComponent(id)}`));
+/** Returns { changes } (newest first) | { error }. */
+export const fetchAiActivity = () => settle(request("GET", "/ai-access/activity"));
+/** Reverts every change of the AI request this change belongs to. Returns { undone } | { error }. */
+export const undoAiChange = (id) => settle(request("POST", `/ai-access/activity/${encodeURIComponent(id)}/undo`, {}));
+
+/** AI changes after a change id: { latest, changes }. Without an id: just { latest }. Throws on failure. */
+export const fetchChanges = (after) => request("GET", after == null ? "/changes" : `/changes?after=${encodeURIComponent(after)}`);
+
+/** One row by id, or null when it no longer exists. Throws on failure. */
+export async function fetchRow(table, id) {
+  return (await request("GET", `${tablePath(table)}/rows/${encodeURIComponent(id)}`)).row || null;
+}
+
 export const hasDb = () => connected;

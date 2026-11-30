@@ -4,7 +4,7 @@
  */
 import {
   Activity, AlarmClock, ArrowDown, ArrowDownUp, ArrowRightLeft, ShieldCheck, ArrowDownWideNarrow, ArrowRight, ArrowUp, ArrowUpNarrowWide, BadgeCheck, BarChart3, Bell, BellOff, BellRing,
-  Bike, Bold, Bookmark, Building2, Calendar, CalendarCheck, CalendarClock, CalendarRange, Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, Circle,
+  Bike, Bold, Bookmark, Bot, Undo2, Building2, Calendar, CalendarCheck, CalendarClock, CalendarRange, Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, Circle,
   CircleAlert, CircleCheck, CircleOff, CircleX, Clapperboard, ClipboardList, Clock, Contact, Copy, Database, DoorClosed, Download, ExternalLink, Eye, EyeOff, KeyRound, LogIn, LogOut,
   FileBarChart, FileSpreadsheet, FileText, Filter, Flag, Folder, FolderPlus, Globe, Hash, History, Hourglass, IdCard, IndentDecrease,
   IndentIncrease, Info, Keyboard, Lightbulb, Sparkles, Layers, LayoutDashboard, LayoutGrid, Link as LinkIcon, List, ListChecks, Loader, Lock, Mail, MailCheck, MailX, Map as MapIcon, MapPin, MapPinned,
@@ -16,6 +16,8 @@ import {
 
 export const ICONS = {
   "eye-off": EyeOff,
+  bot: Bot,
+  "undo-2": Undo2,
   "key-round": KeyRound,
   "log-in": LogIn,
   "log-out": LogOut,

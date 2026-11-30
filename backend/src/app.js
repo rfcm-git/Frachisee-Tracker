@@ -4,6 +4,8 @@ import express from "express";
 import { requireAdmin, requireUser } from "./auth/middleware.js";
 import { ApiError, errorBody } from "./errors.js";
 import { accountsRouter } from "./routes/accounts.js";
+import { aiRouter, mcpRouter } from "./routes/ai.js";
+import { aiAdminRouter, changesRouter } from "./routes/aiAdmin.js";
 import { authRouter } from "./routes/auth.js";
 import { settingsRouter } from "./routes/settings.js";
 import { tablesRouter } from "./routes/tables.js";
@@ -16,7 +18,7 @@ export function createApp({ db, config }) {
   const app = express();
   app.disable("x-powered-by");
   // Behind Vercel / a proxy: use X-Forwarded-Proto (Secure cookies) and the visitor's address (login throttling).
-  app.set("trust proxy", true);
+  app.set("trust proxy", config.trustProxy ?? false);
 
   const allowed = new Set(config.corsOrigins);
   app.use(cors({
@@ -27,11 +29,28 @@ export function createApp({ db, config }) {
     allowedHeaders: ["Content-Type"],
     maxAge: 600,
   }));
-  app.use(express.json({ limit: config.jsonLimit }));
   app.use("/api", (_req, res, next) => {
     res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
     next();
   });
+
+  // AI connections (API keys, not the login cookie). Mounted before the large JSON parser: they take at most 1 MB.
+  app.use("/api/mcp", mcpRouter(db, config));
+  app.use("/api/ai/v1", aiRouter(db, config));
+
+  // Changes made with the login cookie must come from the tracker itself (or a listed frontend address), not from
+  // a form or script on another site, even a sibling subdomain the browser would still send the cookie for.
+  app.use("/api", (req, _res, next) => {
+    if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
+    const origin = req.headers.origin;
+    const fetchSite = req.headers["sec-fetch-site"];
+    const ownOrigin = `${req.protocol}://${req.get("host")}`;
+    const ok = origin ? origin === ownOrigin || allowed.has(origin) : !["cross-site", "same-site"].includes(fetchSite);
+    next(ok ? undefined : new ApiError(403, "Requests from other websites are not allowed", { code: "ORIGIN" }));
+  });
+
+  app.use(express.json({ limit: config.jsonLimit }));
 
   // Is the API up, and can it reach the database? (Public: says nothing about the data.)
   app.get("/api/health", async (_req, res) => {
@@ -47,6 +66,8 @@ export function createApp({ db, config }) {
   app.use("/api/accounts", signedIn, requireAdmin, accountsRouter(db, config));
   app.use("/api/settings", signedIn, settingsRouter(db));
   app.use("/api/tables", signedIn, tablesRouter(db));
+  app.use("/api/ai-access", signedIn, requireAdmin, aiAdminRouter(db, config));
+  app.use("/api/changes", signedIn, changesRouter(db));
 
   app.use("/api", (req, _res, next) => next(new ApiError(404, `No endpoint ${req.method} ${req.originalUrl}`, { code: "NOT_FOUND" })));
 

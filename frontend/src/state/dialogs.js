@@ -10,6 +10,7 @@ export { findDialog };
 
 export const DIALOG = {
   accounts: "accounts",
+  aiAccess: "aiAccess",
   accountForm: "accountForm",
   settings: "settings",
   links: "links",
@@ -138,6 +139,7 @@ export function requireAdmin(what, action) {
 }
 
 export const openAccounts = () => openDialog(DIALOG.accounts);
+export const openAiAccess = () => openDialog(DIALOG.aiAccess);
 export const openAccountForm = (account = null, onSaved = null) => openDialog(DIALOG.accountForm, { account, onSaved });
 
 /** Tells the user a teammate changed the record first. */

@@ -7,7 +7,7 @@ import { errorTitle } from "../../lib/errors.js";
 import { hasDb } from "../../services/api.js";
 import { downloadBackup, loadAll, readBackupFile, restoreBackup } from "../../state/appActions.js";
 import { useDataStore } from "../../state/dataStore.js";
-import { confirmAction, openAccounts, openBulkUpdate, openStaffUpdate, requireAdmin } from "../../state/dialogs.js";
+import { confirmAction, openAccounts, openAiAccess, openBulkUpdate, openStaffUpdate, requireAdmin } from "../../state/dialogs.js";
 import { useIsAdmin } from "../../state/authStore.js";
 import { toast } from "../../state/toastStore.js";
 import { setIdleMinutes, useUiStore } from "../../state/uiStore.js";
@@ -93,6 +93,12 @@ export default function SettingsDialog() {
       <label style={labelStyle}>Accounts</label>
       <button type="button" className="btn ghost" onClick={() => { close(); openAccounts(); }}><Icon name="users" />Manage accounts</button>
       <div className="help">Add people who can sign in, reset passwords, turn accounts on or off, and choose who is an admin.</div>
+    </div>}
+
+    {admin && <div style={sectionStyle}>
+      <label style={labelStyle}>AI access</label>
+      <button type="button" className="btn ghost" onClick={() => { close(); openAiAccess(); }}><Icon name="bot" />Manage AI access</button>
+      <div className="help">Connect Claude or your local AI with a key, choose what it may do, and see or undo what it changed.</div>
     </div>}
 
     <div style={admin ? sectionStyle : firstSectionStyle}>

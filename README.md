@@ -21,6 +21,7 @@ backend/              Express API in front of Supabase
   src/main.js         builds the API from the environment (used by server.js and api/index.js)
   src/app.js          the Express app: CORS, JSON, routes, error responses
   src/routes/         tables.js (row access), settings.js (app_settings), auth.js (admin password)
+  src/ai/             AI access: API keys, the AI's tools, argument checks, change log and undo
   src/db.js           Supabase queries (paged reads, team-safe updates, next free ids…)
   src/tables.js       the tables the API may touch
   test/               API tests (fake database, no network)
@@ -53,6 +54,9 @@ Using `npm.cmd` in PowerShell avoids the `npm.ps1` execution-policy error withou
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | First admin: while no accounts exist, signing in with these creates the admin account. After that they are not used. |
 | `CORS_ORIGINS` | Comma-separated frontend addresses allowed to call the API (default `http://localhost:5173`). |
 | `JSON_LIMIT` | Largest request body (default `25mb`; imports and restores send many rows). |
+| `TRUST_PROXY` | Only when the API runs behind your own reverse proxy (not needed on Vercel, which is detected): `1` for one proxy. Without a proxy leave it unset, so visitors can't fake their address to dodge the login lockout. |
+| `AI_ACCESS` | `off` stops every AI key at once (emergency switch). Default `on`. |
+| `AI_ALLOW_HTTP` | `true` lets AI keys work over plain http (trusted local network only). Default: https only, except from the same computer. |
 
 `frontend/.env`:
 
@@ -110,10 +114,44 @@ All responses are JSON. Errors are `{ "error": { "message", "code", "details", "
 | `PUT /api/tables/:table/rows` `{ rows, onConflict }` | Insert or overwrite |
 | `PATCH /api/tables/:table/rows/:id` `{ patch, updated_at }` | Team-safe update; 409 when someone saved first |
 | `PATCH /api/tables/:table/rows` `{ column, value, patch }` | Update every matching row |
+| `GET /api/changes?after=<id>` | AI changes after a change id (live refresh); without `after`, just the newest id |
+| `GET/POST /api/ai-access/keys` · `PATCH/DELETE /api/ai-access/keys/:id` | Admins: list, make, change, delete AI keys |
+| `GET /api/ai-access/activity` · `POST /api/ai-access/activity/:id/undo` | Admins: AI changes, and undo one |
+| `POST /api/mcp` · `/api/ai/v1/...` | AI connections (API key, see AI access) |
 | `DELETE /api/tables/:table/rows` `{ column, value }` or `{ column, values }` | Delete matching rows |
 | `POST /api/tables/:table/updated-at` `{ ids }` | Current `updated_at` of several rows |
 
 Every endpoint except health and sign-in needs a signed-in account (401 otherwise). Deleting franchisees and restoring backups (`PUT …/rows`) need an admin (403).
+
+## AI access (Claude and local AI)
+
+Claude or a local AI can read and update the tracker through its own connection, with a key an admin makes.
+
+**Setup (once):** in Supabase → SQL Editor, run [backend/sql/03-ai-access.sql](backend/sql/03-ai-access.sql). Then sign in as an admin and open **Settings → AI access → New key**.
+
+**Keys.** Each AI gets its own key with one of three levels: *Read only*, *Read, add and edit*, or *Full (also delete)*. A key is shown once; the database keeps only its SHA-256 fingerprint. Keys can expire, and turning one off or deleting it stops that AI at once. A key also stops when the admin who made it is turned off, deleted or made a user. `AI_ACCESS=off` stops all keys.
+
+**Connecting.** The key screen shows ready-to-copy steps:
+
+| Client | Address | How |
+| --- | --- | --- |
+| Claude Code | `https://<site>/api/mcp` | `claude mcp add --transport http franchisee-tracker https://<site>/api/mcp --header "Authorization: Bearer <key>"` |
+| Claude Desktop | `https://<site>/api/mcp` | `mcp-remote` in `claude_desktop_config.json` (the screen shows the exact JSON) |
+| Local AI (Open WebUI, other OpenAPI tool apps) | `https://<site>/api/ai/v1` | Tool server with Bearer key; the spec is at `/api/ai/v1/openapi.json` |
+| Local AI with MCP support | `https://<site>/api/mcp` | MCP over HTTP with header `Authorization: Bearer <key>` |
+
+**Tools** (the same over MCP and REST, `POST /api/ai/v1/tools/<name>`): `describe_data`, `query_records`, `get_record` (read); `add_records`, `update_record`, `log_issue`, `update_issue`, `create_onboarding`, `update_onboarding`, `add_walmart`, `update_walmart`, `set_store_platform`, `add_store_note` (add and edit); `delete_records` (full).
+
+**Safety rules built in:**
+
+- Only the business tables are reachable: never accounts, keys, the change log or settings. Coverage snapshots are read only.
+- Statuses, stages, history, store platforms and store notes change only through the actions, which follow the website's rules (issue history steps; onboarding and Walmart keep the store's platform status in step).
+- Changes are team-safe: a record changed by someone since the AI read it is refused (409).
+- Limits: 1,000 rows per read, 50 rows per add, 25 per delete, 1 MB per request, 240 requests a minute per key. 20 wrong keys from one address lock it out for 10 minutes.
+- Script-like text (`<script>`, `onerror=`, `javascript:` …) is refused; the website also cleans text before showing it.
+- Browsers on other websites can't call the AI endpoints, and keys are refused over plain http.
+
+**Live updates and undo.** Every AI change is logged with the records before and after (`api_changes`). Open websites check every 5 seconds (while the tab is visible), refresh the changed records and show a bell notification. **Settings → AI access → Activity & undo** lists the changes; Undo puts the records back, unless someone changed them again since.
 
 ## 3D intro
 

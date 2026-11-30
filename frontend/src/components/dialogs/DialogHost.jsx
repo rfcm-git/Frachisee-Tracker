@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { DialogContext } from "./dialogContext.js";
 import { ConfirmDialog, ConflictDialog } from "./CommonDialogs.jsx";
 import AccountsDialog from "../../features/accounts/AccountsDialog.jsx";
+import AiAccessDialog from "../../features/aiAccess/AiAccessDialog.jsx";
 import AccountFormDialog from "../../features/accounts/AccountFormDialog.jsx";
 import { closeDialog, setDialogBusy, useDialogStore } from "../../state/dialogStore.js";
 import { DIALOG } from "../../state/dialogs.js";
@@ -80,6 +81,7 @@ const COMPONENTS = {
   [DIALOG.report]: ReportBuilderDialog,
   [DIALOG.confirm]: ConfirmDialog,
   [DIALOG.accounts]: AccountsDialog,
+  [DIALOG.aiAccess]: AiAccessDialog,
   [DIALOG.accountForm]: AccountFormDialog,
   [DIALOG.conflict]: ConflictDialog,
 };

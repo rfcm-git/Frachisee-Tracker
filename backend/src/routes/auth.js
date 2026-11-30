@@ -8,25 +8,43 @@ import { clearSessionCookie, setSessionCookie } from "../auth/sessions.js";
 
 const MAX_FAILURES = 5;
 const LOCK_MS = 60_000;
+/** Wrong passwords for one username from any address before it is locked for a while (stops address-rotating guessers). */
+const MAX_USER_FAILURES = 20;
+const USER_LOCK_MS = 15 * 60_000;
+const MAX_ENTRIES = 5000;
 
-/** Slows down password guessing: 5 wrong tries for a username from one address locks it for a minute (per server instance). */
+/**
+ * Slows down password guessing (per server instance): 5 wrong tries for a username from one address lock it for
+ * a minute, and 20 from any addresses lock it for 15 minutes. When full, the oldest entries are dropped (never
+ * everything at once, so flooding junk names can't reset a real lock).
+ */
 function failureCounter() {
   const failures = new Map();
-  const key = (req, username) => `${req.ip}|${username}`;
+  const remember = (k, entry) => {
+    failures.delete(k);
+    failures.set(k, entry);
+    while (failures.size > MAX_ENTRIES) failures.delete(failures.keys().next().value);
+  };
+  const isLocked = (k, max, ms) => {
+    const entry = failures.get(k);
+    return Boolean(entry && entry.count >= max && Date.now() - entry.at < ms);
+  };
+  const bump = (k, ms) => {
+    const entry = failures.get(k);
+    const fresh = !entry || Date.now() - entry.at >= ms;
+    remember(k, { count: fresh ? 1 : entry.count + 1, at: Date.now() });
+  };
   return {
     locked(req, username) {
-      const entry = failures.get(key(req, username));
-      return Boolean(entry && entry.count >= MAX_FAILURES && Date.now() - entry.at < LOCK_MS);
+      return isLocked(`${req.ip}|${username}`, MAX_FAILURES, LOCK_MS) || isLocked(`*|${username}`, MAX_USER_FAILURES, USER_LOCK_MS);
     },
     fail(req, username) {
-      const k = key(req, username);
-      const entry = failures.get(k);
-      const fresh = !entry || Date.now() - entry.at >= LOCK_MS;
-      failures.set(k, { count: fresh ? 1 : entry.count + 1, at: Date.now() });
-      if (failures.size > 5000) failures.clear();
+      bump(`${req.ip}|${username}`, LOCK_MS);
+      bump(`*|${username}`, USER_LOCK_MS);
     },
     clear(req, username) {
-      failures.delete(key(req, username));
+      failures.delete(`${req.ip}|${username}`);
+      failures.delete(`*|${username}`);
     },
   };
 }
