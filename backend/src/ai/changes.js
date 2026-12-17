@@ -78,16 +78,30 @@ export async function undoOperation(db, changeId, actor) {
   async function current(table, id) {
     return check(await db.from(table).select("*").eq("id", id).maybeSingle()) || null;
   }
+  // Read the rows of every table in a few batches (a sync run can touch hundreds of rows).
+  const wanted = new Map();
+  entries.forEach((entry) => (entry.action === "delete" ? entry.before : entry.after || []).forEach((row) => {
+    if (!wanted.has(entry.table_name)) wanted.set(entry.table_name, new Set());
+    wanted.get(entry.table_name).add(row.id);
+  }));
+  const now = new Map();
+  for (const [table, ids] of wanted) {
+    const list = [...ids];
+    for (let start = 0; start < list.length; start += 150) {
+      const rows = check(await db.from(table).select("*").in("id", list.slice(start, start + 150))) || [];
+      rows.forEach((row) => now.set(`${table}|${row.id}`, row));
+    }
+  }
   for (const entry of entries) {
     for (const row of entry.action === "delete" ? [] : entry.after || []) {
-      const now = await current(entry.table_name, row.id);
-      if (now && !sameTime(now.updated_at, row.updated_at)) {
-        throw new ApiError(409, `Can't undo: ${rowLabel(entry.table_name, now)} was changed again after the AI changed it. Fix it by hand instead.`, { code: "CONFLICT" });
+      const found = now.get(`${entry.table_name}|${row.id}`);
+      if (found && !sameTime(found.updated_at, row.updated_at)) {
+        throw new ApiError(409, `Can't undo: ${rowLabel(entry.table_name, found)} was changed again after this change. Fix it by hand instead.`, { code: "CONFLICT" });
       }
     }
     if (entry.action === "delete") {
       for (const row of entry.before || []) {
-        if (await current(entry.table_name, row.id)) throw new ApiError(409, `Can't undo: ${rowLabel(entry.table_name, row)} exists again.`, { code: "CONFLICT" });
+        if (now.has(`${entry.table_name}|${row.id}`)) throw new ApiError(409, `Can't undo: ${rowLabel(entry.table_name, row)} exists again.`, { code: "CONFLICT" });
       }
     }
   }

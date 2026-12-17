@@ -8,13 +8,13 @@ export const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const DAY_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 /** Where "Open" on a reminder leads. */
-export const SCHEDULE_TARGETS = [["", "Nothing — just remind me"], ["franchisees", "Franchisees"], ["stores", "All Stores"], ["onboarding", "Onboarding"], ["issues", "Issues"]];
+export const SCHEDULE_TARGETS = [["none", "Nothing — just remind me"], ["sync", "Sync from source files"], ["franchisees", "Franchisees"], ["stores", "All Stores"], ["onboarding", "Onboarding"], ["issues", "Issues"]];
 
 export const SCHEDULE_DEFAULTS = [
   {
     id: "records", name: "Update the records", icon: "clipboard-list",
     message: "Time to update the records. Confirm once they're up to date.",
-    enabled: true, days: [4], times: ["08:00", "17:00"], confirm: true, repeatMin: 30, until: "17:00", target: "",
+    enabled: true, days: [4], times: ["08:00", "17:00"], confirm: true, repeatMin: 30, until: "17:00", target: "sync",
   },
 ];
 
@@ -50,6 +50,7 @@ export function normalizeSchedule(saved, base) {
     days, times, repeatMin,
     confirm: value.confirm !== false,
     until: isTime(value.until) ? value.until : base.until,
+    // "" (saved before the sync existed) = the default: the records reminder now opens Sync from source files.
     target: SCHEDULE_TARGETS.some(([key]) => key === value.target) ? value.target : base.target,
   };
 }

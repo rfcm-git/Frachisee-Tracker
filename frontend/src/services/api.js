@@ -308,4 +308,18 @@ export async function fetchRow(table, id) {
   return (await request("GET", `${tablePath(table)}/rows/${encodeURIComponent(id)}`)).row || null;
 }
 
+/* --------------------------------------------------------------- sync from source files (admins) */
+
+/**
+ * One logged write of a sync run (see backend/src/routes/sourceSync.js). Every write of one run shares runId,
+ * so Activity & undo can undo the whole run. Returns { row } | { rows } | { ok } | { gone } | { conflict } | { error }.
+ */
+export async function syncWrite(payload) {
+  try {
+    return (await request("POST", "/source-sync/write", payload)) || {};
+  } catch (error) {
+    return error.status === 409 && error.code === "CONFLICT" ? { conflict: true, error } : { error };
+  }
+}
+
 export const hasDb = () => connected;

@@ -335,6 +335,27 @@
   .bu-old{color:var(--ink-soft);text-decoration:line-through}
   .bu-new{color:var(--green-dark);font-weight:600}
   .bk-ok.bu-transfer{color:#2f7fbf}
+  /* Sync from source files */
+  .sync-files{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:4px;font-size:12.5px}
+  .sync-files li{display:flex;gap:6px;align-items:flex-start}
+  .sync-files [data-lucide]{width:14px;height:14px;flex:none;margin-top:2px;color:var(--green-dark)}
+  .sync-ok{color:var(--ok)} .sync-warn{color:var(--warn);font-weight:600}
+  .sync-backup{display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer}
+  .sync-backup input,.sync-check{width:17px;height:17px;accent-color:var(--green);cursor:pointer}
+  .sync-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px}
+  .sync-h>span:first-child{display:inline-flex;align-items:center;gap:6px}
+  .sync-h [data-lucide]{width:14px;height:14px}
+  .sync-table{max-height:380px}
+  .sync-table tr.sync-off td{opacity:.55}
+  .sync-note{font-size:12px;margin-top:2px}
+  .sync-details{margin:10px 0;font-size:12.5px}
+  .sync-details summary{cursor:pointer;font-weight:600;color:var(--ink-soft)}
+  .sync-details ul{margin:6px 0;padding-left:18px;max-height:220px;overflow:auto}
+  .sync-keep{list-style:none;padding:0!important}
+  .sync-keep li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
+  .sync-progress{position:relative;height:26px;border-radius:8px;background:var(--surface);border:1px solid var(--line);overflow:hidden;margin:8px 0}
+  .sync-progress>div{position:absolute;inset:0 auto 0 0;background:var(--lime-tint);transition:width .2s}
+  .sync-progress>span{position:relative;display:block;text-align:center;font-size:12.5px;line-height:24px}
   .hbtn{position:relative}
   .hbtn .cnt{position:absolute;top:-5px;right:-5px;min-width:15px;height:15px;border-radius:999px;background:var(--green);color:#fff;font-size:9.5px;font-weight:700;display:grid;place-items:center;padding:0 3px;border:1.5px solid #fff}
   .h-issue{border:1px solid var(--line);border-radius:10px;padding:12px 13px;background:var(--lime-tint);margin-bottom:16px}

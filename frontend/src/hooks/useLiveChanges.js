@@ -50,11 +50,13 @@ function announce(changes) {
   byOp.forEach((list) => {
     const [first] = list;
     const isUndo = first.actor.startsWith("Undo");
+    const isSync = first.actor.startsWith("Sync · ");
+    const rest = list.slice(1).map((change) => change.summary);
     notify({
-      title: isUndo ? "AI change undone" : `${first.actor.replace(/^AI · /, "")} updated the tracker`,
-      subtitle: first.summary,
-      body: list.length > 1 ? list.slice(1).map((change) => change.summary).join(" · ") : "",
-      icon: isUndo ? "undo-2" : "bot",
+      title: isUndo ? "Change undone" : isSync ? `${first.actor.slice(7)} synced the source files` : `${first.actor.replace(/^AI · /, "")} updated the tracker`,
+      subtitle: isSync && list.length > 1 ? `${list.length} changes` : first.summary,
+      body: isSync ? [first.summary, ...rest].slice(0, 5).join(" · ") + (list.length > 5 ? ` · …and ${list.length - 5} more` : "") : rest.join(" · "),
+      icon: isUndo ? "undo-2" : isSync ? "refresh-cw" : "bot",
       tone: first.action === "delete" ? "warn" : "ok",
     });
   });

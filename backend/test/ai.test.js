@@ -615,3 +615,52 @@ describe("MCP connector", () => {
     assert.equal(result.body.error.code, -32601);
   });
 });
+
+/* ---------------------------------------------------------------- sync from source files (website, admins) */
+
+describe("source sync writes", () => {
+  const RUN = "0b6f8c2e-3c1a-4d5e-9f00-123456789abc";
+  const write = (body, cookie = cookieFor(1), headers = {}) => call("/api/source-sync/write", { method: "POST", cookie, body: { runId: RUN, ...body }, headers });
+
+  it("is admin only and refused from another website", async () => {
+    assert.equal((await write({ action: "update", table: "stores", id: 100, patch: { phone: "1" } }, cookieFor(2))).status, 403);
+    assert.equal((await write({ action: "update", table: "stores", id: 100, patch: { phone: "1" } }, cookieFor(1), { Origin: "https://evil.example" })).status, 403);
+    assert.equal((await call("/api/source-sync/write", { method: "POST", key: KEYS.full, body: { runId: RUN } })).status, 401);
+  });
+
+  it("only writes the columns the sync owns", async () => {
+    assert.equal((await write({ action: "update", table: "stores", id: 100, patch: { notes: [] } })).status, 400);
+    assert.equal((await write({ action: "update", table: "issues", id: 50, patch: { status: "Done" } })).status, 400);
+    assert.equal((await write({ action: "update", table: "stores", id: 100, patch: { phone: "1" }, runId: "not-a-uuid" })).status, 400);
+  });
+
+  it("updates team-safely and logs the change under the run", async () => {
+    assert.equal((await write({ action: "update", table: "stores", id: 100, updatedAt: "2020-01-01T00:00:00Z", patch: { phone: "(213) 555-0001" } })).status, 409);
+    const saved = await write({ action: "update", table: "stores", id: 100, updatedAt: T0, patch: { phone: "(213) 555-0001" } });
+    assert.equal(saved.status, 200);
+    assert.equal(db.tables.stores[0].phone, "(213) 555-0001");
+    const entry = db.tables.api_changes.at(-1);
+    assert.equal(entry.op_id, RUN);
+    assert.equal(entry.actor, "Sync · Admin");
+    assert.equal(entry.before[0].phone, "555");
+  });
+
+  it("adds franchisees with the next free id, refuses to delete one that still owns a store, and undo reverts the whole run", async () => {
+    const added = await write({ action: "insert", table: "franchisees", rows: [{ name: "New Owner", territory: "530", contacts: [], closed: false, notes: "" }] });
+    assert.equal(added.status, 201);
+    const newId = added.body.rows[0].id;
+    assert.equal(newId, 8);
+    assert.equal((await write({ action: "update", table: "stores", id: 100, patch: { franchisee_id: newId } })).status, 200);
+    const refused = await write({ action: "delete", table: "franchisees", id: 7 });
+    assert.equal(refused.status, 409);
+    assert.equal(refused.body.error.code, "STILL_USED");
+    assert.equal((await write({ action: "update", table: "stores", id: 101, patch: { franchisee_id: newId } })).status, 200);
+    assert.equal((await write({ action: "delete", table: "franchisees", id: 7 })).status, 200);
+    assert.ok(!db.tables.franchisees.some((row) => row.id === 7));
+
+    const undo = await call(`/api/ai-access/activity/${db.tables.api_changes[0].id}/undo`, { method: "POST", cookie: cookieFor(1) });
+    assert.equal(undo.status, 200);
+    assert.deepEqual(db.tables.franchisees.map((row) => row.id), [7]);
+    assert.deepEqual(db.tables.stores.map((row) => row.franchisee_id), [7, 7]);
+  });
+});

@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint .",
-    "intro:assets": "node scripts/build-intro-assets.mjs"
+    "intro:assets": "node scripts/build-intro-assets.mjs",
+    "test": "node --test test/"
   },
   "dependencies": {
     "jspdf": "^4.2.1",

@@ -73,7 +73,7 @@ npm.cmd run dev:frontend   # frontend only
 npm.cmd run start:backend  # backend without watching (production style)
 npm.cmd run build          # frontend production bundle in frontend/dist/
 npm.cmd run lint           # ESLint for both
-npm.cmd test               # backend API tests
+npm.cmd test               # backend API tests, then the frontend rule tests (Node's built-in runner)
 ```
 
 Open <http://localhost:5173>. Check the backend with <http://localhost:4000/api/health> (`{"ok":true,"database":true}` when Supabase is reachable).
@@ -118,6 +118,7 @@ All responses are JSON. Errors are `{ "error": { "message", "code", "details", "
 | `GET/POST /api/ai-access/keys` · `PATCH/DELETE /api/ai-access/keys/:id` | Admins: list, make, change, delete AI keys |
 | `GET /api/ai-access/activity` · `POST /api/ai-access/activity/:id/undo` | Admins: AI changes, and undo one |
 | `POST /api/mcp` · `/api/ai/v1/...` | AI connections (API key, see AI access) |
+| `POST /api/source-sync/write` `{ runId, action, table, … }` | Admins: one logged write of a Sync from source files run (see below) |
 | `DELETE /api/tables/:table/rows` `{ column, value }` or `{ column, values }` | Delete matching rows |
 | `POST /api/tables/:table/updated-at` `{ ids }` | Current `updated_at` of several rows |
 
@@ -151,7 +152,42 @@ Claude or a local AI can read and update the tracker through its own connection,
 - Script-like text (`<script>`, `onerror=`, `javascript:` …) is refused; the website also cleans text before showing it.
 - Browsers on other websites can't call the AI endpoints, and keys are refused over plain http.
 
-**Live updates and undo.** Every AI change is logged with the records before and after (`api_changes`). Open websites check every 5 seconds (while the tab is visible), refresh the changed records and show a bell notification. **Settings → AI access → Activity & undo** lists the changes; Undo puts the records back, unless someone changed them again since.
+**Live updates and undo.** Every AI change (and every Sync from source files run) is logged with the records before and after (`api_changes`). Open websites check every 5 seconds (while the tab is visible), refresh the changed records and show a bell notification. **Settings → AI access → Activity & undo** lists the changes; Undo puts the records back, unless someone changed them again since.
+
+## Sync from source files
+
+Admins keep the tracker in line with the 3 synced contact sheets: **Settings → Update the records → Sync from source files** (the Thursday "Update the records" reminder opens it too).
+
+**Files.** Choose all 3 at once; each is recognised by its name, and each file's last-modified date is shown (with a warning when it isn't from today). The sync stops with a clear message if a file, a sheet or a column is missing.
+
+| File | Territories |
+| --- | --- |
+| `Master_Master_combined (synced).xlsx` | 515, 526, 529, 534, 568, 584, 620, 626, 642 |
+| `530-543 Master Contact Sheet (synced).xlsx` | 530 Los Angeles, 543 Orange County |
+| `540-Houston Master Contact Sheet (synced).xlsx` | 540 Houston |
+
+Only two sheets are read, by column name (not position): **All Contacts** (Territory, Store #, Owner / Franchisee, Email, Store Address, City, State, Zip, Cell Phone, Other Phone, Store Phone) and **Store Assignments** (Store #, Contract #, Owner Name, FBC, Display Name, OM Email, OM Display Name). A store in more than one file takes the 530-543 or Houston row over Master_Master_combined, and the preview notes when the files disagree.
+
+**What it compares.** Stores (territory, owner, FBC, OM, address, city, state, zip, store phone; new stores; stores in none of the files), franchisees (new owners, new emails and phones, new territories; owners left with no store) and FBC / OM (new emails become new staff rows with the Display Name; staff on no store of the files). Platforms, store notes, GBP, email exemption, store status, issues, onboarding, call logs and Walmart are never touched.
+
+**Rules that keep out fake changes:**
+
+- Store # is the key, always as text.
+- Owners match by email first (any email in the cell against any saved email), then by name in any word order; a different owner moves the store to that franchisee, or to a new one.
+- FBC / OM match by email (lowercase). Blank or "None" leaves the store as is.
+- Emails are split by comma, semicolon, space or new line, lowercased, and anything that isn't an email is skipped. Contacts are only ever added, never removed.
+- Phones compare by the last 10 digits and are saved as (xxx) xxx-xxxx. For Store Phone the number labeled "(Store)" wins, otherwise the first one.
+- A whole address in one cell ("6023 Florin Rd Suite 500A | Sacramento, CA 95823", "1051 El Camino Real, Redwood City, CA, 94063") is split into address, city, state and zip; if it can't be split safely, the address is left alone and the preview says so.
+- Address and city ignore case, spaces, punctuation and common street words (Road = Rd); when one starts with the other it is the same. Zips compare by the first 5 digits, so a saved ZIP+4 stays.
+- Empty cells never clear a saved value.
+
+**Preview and saving.** Adds and changes are listed with old → new and are all ticked; untick anything to leave it out (a store move that needs an unticked new owner is held back too). Deletes are never ticked by default: tick the ones you want, and you are asked to confirm twice. A deleted store's issues, onboarding and call logs stay as history, and an FBC / OM is taken off their stores before being deleted. A backup downloads first (on by default). Saving goes in small batches with a progress bar; each field is only written while it still has the "old" value from the preview, so a teammate's newer edit is never overwritten. Afterwards you see what was saved and what wasn't, with **Retry the ones not saved**.
+
+**Undo.** Every write of a run is logged under one run id in the change log, so the run shows as one row in **Settings → Manage AI access → Activity & undo** and can be undone there; open websites refresh the changed records within seconds.
+
+**Keep list.** Things held back on purpose are saved in the shared setting `source_sync_keep` (`GET/PUT /api/settings/source_sync_keep`). "Always skip" / "Always keep" in the preview adds to it, and the list can be edited at the bottom of the dialog. It starts with store #21151 (temporarily closed until March 2027, never delete), the franchisee "Rohit and Raghu" (never delete) and vanessa@wolflawfirm.com (never add).
+
+Code: [frontend/src/features/sync/](frontend/src/features/sync/) (`syncRules.js` the rules and the plan, `sourceSync.js` reading and saving, `SourceSyncDialog.jsx` the screen), [backend/src/routes/sourceSync.js](backend/src/routes/sourceSync.js) (the logged writes), tests in [frontend/test/sync.test.js](frontend/test/sync.test.js).
 
 ## 3D intro
 
@@ -216,7 +252,7 @@ src/
     charts/                bars, donut, weekly columns, KPI cards
     dialogs/               DialogHost (renders the dialog stack) and confirm / password / conflict dialogs
   features/                one folder per screen, each with its view, dialogs, selectors (pure) and actions (saves)
-    dashboard, search, franchisees, stores, staff, issues, onboarding, ezcater, walmart, calls, reports, settings
+    dashboard, search, franchisees, stores, staff, issues, onboarding, ezcater, walmart, calls, reports, settings, sync
   styles/                  stylesheets (unchanged class names)
 ```
 

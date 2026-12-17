@@ -14,7 +14,6 @@ import EmailScopeDialog from "../email/EmailScopeDialog.jsx";
 import CallDetailsDialog from "../../features/calls/CallDetailsDialog.jsx";
 import CallLogDialog from "../../features/calls/CallLogDialog.jsx";
 import CallFollowUpDialog from "../../features/calls/CallFollowUpDialog.jsx";
-import BulkUpdateDialog from "../../features/franchisees/BulkUpdateDialog.jsx";
 import FranchiseeFormDialog from "../../features/franchisees/FranchiseeFormDialog.jsx";
 import FranchiseeInfoDialog from "../../features/franchisees/FranchiseeInfoDialog.jsx";
 import GroupUpdateDialog from "../../features/issues/GroupUpdateDialog.jsx";
@@ -37,7 +36,7 @@ import ScheduleConfirmDialog from "../../features/schedules/ScheduleConfirmDialo
 import ScheduleEditDialog from "../../features/schedules/ScheduleEditDialog.jsx";
 import StaffDetailDialog from "../../features/staff/StaffDetailDialog.jsx";
 import StaffFormDialog from "../../features/staff/StaffFormDialog.jsx";
-import StaffUpdateDialog from "../../features/staff/StaffUpdateDialog.jsx";
+import SourceSyncDialog from "../../features/sync/SourceSyncDialog.jsx";
 import AddNoteDialog from "../../features/stores/AddNoteDialog.jsx";
 import AddStoreDialog from "../../features/stores/AddStoreDialog.jsx";
 import StoreWindow from "../../features/stores/StoreWindow.jsx";
@@ -58,8 +57,7 @@ const COMPONENTS = {
   [DIALOG.franchiseeForm]: FranchiseeFormDialog,
   [DIALOG.franchiseeInfo]: FranchiseeInfoDialog,
   [DIALOG.addStore]: AddStoreDialog,
-  [DIALOG.bulkUpdate]: BulkUpdateDialog,
-  [DIALOG.staffUpdate]: StaffUpdateDialog,
+  [DIALOG.sourceSync]: SourceSyncDialog,
   [DIALOG.staffDetail]: StaffDetailDialog,
   [DIALOG.staffForm]: StaffFormDialog,
   [DIALOG.callLog]: CallLogDialog,

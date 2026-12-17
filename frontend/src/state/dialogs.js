@@ -26,8 +26,7 @@ export const DIALOG = {
   franchiseeForm: "franchiseeForm",
   franchiseeInfo: "franchiseeInfo",
   addStore: "addStore",
-  bulkUpdate: "bulkUpdate",
-  staffUpdate: "staffUpdate",
+  sourceSync: "sourceSync",
   staffDetail: "staffDetail",
   staffForm: "staffForm",
   callLog: "callLog",
@@ -85,9 +84,8 @@ export const openAddNote = (storeId) => openDialog(DIALOG.addNote, { storeId });
 export const openFranchiseeForm = (franchiseeId = null) => openDialog(DIALOG.franchiseeForm, { franchiseeId });
 export const openFranchiseeInfo = (franchiseeId, groupId = "") => openDialog(DIALOG.franchiseeInfo, { franchiseeId, groupId });
 export const openAddStore = (franchiseeId) => openDialog(DIALOG.addStore, { franchiseeId });
-export const openBulkUpdate = () => openDialog(DIALOG.bulkUpdate);
-/** Update the FBC / OM list and store assignments from a spreadsheet. */
-export const openStaffUpdate = () => openDialog(DIALOG.staffUpdate);
+/** Sync franchisees, stores and FBC / OM from the 3 synced source files (admins only). */
+export const openSourceSync = () => requireAdmin("sync from source files", () => openDialog(DIALOG.sourceSync));
 
 export const openStaffDetail = (staffId) => openDialog(DIALOG.staffDetail, { staffId });
 export const openStaffForm = (staffId = null) => openDialog(DIALOG.staffForm, { staffId });

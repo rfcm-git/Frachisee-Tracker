@@ -8,6 +8,7 @@ import { aiRouter, mcpRouter } from "./routes/ai.js";
 import { aiAdminRouter, changesRouter } from "./routes/aiAdmin.js";
 import { authRouter } from "./routes/auth.js";
 import { settingsRouter } from "./routes/settings.js";
+import { sourceSyncRouter } from "./routes/sourceSync.js";
 import { tablesRouter } from "./routes/tables.js";
 
 /**
@@ -68,6 +69,7 @@ export function createApp({ db, config }) {
   app.use("/api/tables", signedIn, tablesRouter(db));
   app.use("/api/ai-access", signedIn, requireAdmin, aiAdminRouter(db, config));
   app.use("/api/changes", signedIn, changesRouter(db));
+  app.use("/api/source-sync", signedIn, requireAdmin, sourceSyncRouter(db));
 
   app.use("/api", (req, _res, next) => next(new ApiError(404, `No endpoint ${req.method} ${req.originalUrl}`, { code: "NOT_FOUND" })));
 

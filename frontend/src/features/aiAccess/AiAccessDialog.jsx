@@ -197,10 +197,16 @@ function ActivityTab() {
     return () => { active = false; };
   }, [version]);
 
+  /** A request's changes in one line; a long sync run shows its first few and a count. */
+  const summaryOf = (group) => {
+    const texts = group.items.map((item) => item.summary);
+    return texts.length > 6 ? `${texts.slice(0, 5).join(" · ")} · …and ${texts.length - 5} more changes` : texts.join(" · ");
+  };
+
   function askUndo(group) {
     confirmAction({
-      title: "Undo AI change", okLabel: "Undo", busyLabel: "Undoing…", icon: "undo-2", okClass: "btn",
-      text: `Undo this change by ${group.actor.replace(/^AI · /, "")}? ${group.items.map((item) => item.summary).join(" · ")}`,
+      title: group.actor.startsWith("Sync") ? "Undo this sync run" : "Undo AI change", okLabel: "Undo", busyLabel: "Undoing…", icon: "undo-2", okClass: "btn",
+      text: `Undo this change by ${group.actor.replace(/^(AI|Sync) · /, "")}? ${summaryOf(group)}`,
       onConfirm: async () => {
         const result = await undoAiChange(group.id);
         if (result.error) { toast(errorTitle(result.error), "err"); return false; }
@@ -215,15 +221,15 @@ function ActivityTab() {
   const groups = groupByRequest(state.changes);
   if (!groups.length) return <p className="muted">No AI changes yet.</p>;
   return <>
-    <div className="help" style={{ marginBottom: 10 }}>The latest 150 changes made by AIs. Undo puts the records back as they were, unless someone changed them again since.</div>
+    <div className="help" style={{ marginBottom: 10 }}>The latest 150 changes made by AIs and by Sync from source files (one row per AI request or sync run). Undo puts the records back as they were, unless someone changed them again since.</div>
     <ul className="acct-list" aria-label="AI changes">
       {groups.map((group) => {
         const isUndo = group.actor.startsWith("Undo");
         const undone = group.items.every((item) => item.undoneAt);
         return <li key={group.opId} className={`acct-row${undone ? " off" : ""}`}>
-          <span className="av" aria-hidden="true"><Icon name={isUndo ? "undo-2" : group.action === "delete" ? "trash-2" : "bot"} /></span>
+          <span className="av" aria-hidden="true"><Icon name={isUndo ? "undo-2" : group.actor.startsWith("Sync") ? "refresh-cw" : group.action === "delete" ? "trash-2" : "bot"} /></span>
           <div className="who">
-            <b style={{ whiteSpace: "normal" }}>{group.items.map((item) => item.summary).join(" · ")}</b>
+            <b style={{ whiteSpace: "normal" }}>{summaryOf(group)}</b>
             <span>{group.actor} · {formatTimestamp(group.at)}{undone ? " · undone" : ""}</span>
           </div>
           {!isUndo && !undone && <div className="acts">

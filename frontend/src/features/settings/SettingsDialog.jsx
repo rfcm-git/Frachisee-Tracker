@@ -7,7 +7,7 @@ import { errorTitle } from "../../lib/errors.js";
 import { hasDb } from "../../services/api.js";
 import { downloadBackup, loadAll, readBackupFile, restoreBackup } from "../../state/appActions.js";
 import { useDataStore } from "../../state/dataStore.js";
-import { confirmAction, openAccounts, openAiAccess, openBulkUpdate, openStaffUpdate, requireAdmin } from "../../state/dialogs.js";
+import { confirmAction, openAccounts, openAiAccess, openSourceSync, requireAdmin } from "../../state/dialogs.js";
 import { useIsAdmin } from "../../state/authStore.js";
 import { toast } from "../../state/toastStore.js";
 import { setIdleMinutes, useUiStore } from "../../state/uiStore.js";
@@ -137,12 +137,9 @@ export default function SettingsDialog() {
 
     {admin && <>
     <div style={sectionStyle}>
-      <label style={labelStyle}>Update from spreadsheet</label>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-        <button type="button" className="btn ghost" onClick={() => { close(); openBulkUpdate(); }}><Icon name="database" />Franchisees &amp; stores</button>
-        <button type="button" className="btn ghost" onClick={() => { close(); openStaffUpdate(); }}><Icon name="users" />FBC / OM list</button>
-      </div>
-      <div className="help">Franchisees &amp; stores updates contacts, store details and owner transfers, and can add new ones. FBC / OM list updates the FBC / OM people (name, role, email) and who covers each store. Both show a preview first. Save a backup before you start.</div>
+      <label style={labelStyle}>Update the records</label>
+      <button type="button" className="btn ghost" onClick={() => { close(); openSourceSync(); }}><Icon name="refresh-cw" />Sync from source files</button>
+      <div className="help">Reads the 3 synced contact sheets (Master_Master_combined, 530-543 and 540-Houston) and brings franchisees, stores and FBC / OM in line with them. You see every add, change and delete first; nothing is deleted unless you tick it, and the whole run can be undone from Manage AI access → Activity &amp; undo.</div>
     </div>
 
     <div style={sectionStyle}>

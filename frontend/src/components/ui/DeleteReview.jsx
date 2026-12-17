@@ -9,45 +9,48 @@ function SelectAll({ checked, partly, disabled, onChange, label }) {
 }
 
 /**
- * "Not in this file — will be deleted" for spreadsheet imports. The imported list is the source of truth,
- * so everything not in it is ticked for deletion by default; the user can untick exceptions (kept).
- * items: [{ key, title, sub, warn }] · kept (Set of keys the user unticked) / setKept.
- * Two lists can share one kept set: each only changes its own items.
+ * Records that are no longer in the imported files and could be deleted. Nothing is ticked by default:
+ * only the records the user ticks (picked) are deleted, after a confirmation.
+ * items: [{ key, title, sub, warn }] · picked (Set of keys to delete) / setPicked.
+ * Several lists can share one picked set: each only changes its own items.
+ * onAlwaysKeep(item), when given, adds an "Always keep" button (the record is never offered for deletion again).
  */
-export default function DeleteReview({ noun, nounPl, items, kept, setKept, disabled, note }) {
+export default function DeleteReview({ noun, nounPl, items, picked, setPicked, disabled, note, onAlwaysKeep }) {
   if (!items.length) return null;
-  const picked = items.length - items.filter((item) => kept.has(item.key)).length;
-  const keep = (key, on) => setKept((current) => {
+  const count = items.filter((item) => picked.has(item.key)).length;
+  const pick = (key, on) => setPicked((current) => {
     const next = new Set(current);
     if (on) next.add(key); else next.delete(key);
     return next;
   });
-  const setAll = (on) => setKept((current) => {
+  const setAll = (on) => setPicked((current) => {
     const next = new Set(current);
-    items.forEach((item) => (on ? next.delete(item.key) : next.add(item.key)));
+    items.forEach((item) => (on ? next.add(item.key) : next.delete(item.key)));
     return next;
   });
-  const many = (count) => `${count} ${count === 1 ? noun : nounPl}`;
+  const many = (amount) => `${amount} ${amount === 1 ? noun : nounPl}`;
 
-  return <div className={`warnbox show dr-box${picked ? " on" : ""}`}><Icon name="trash-2" /><div>
-    <div className="dr-opt"><span><b>{many(items.length)} not in this file {items.length === 1 ? "is" : "are"} deleted</b>
+  return <div className={`warnbox show dr-box${count ? " on" : ""}`}><Icon name="trash-2" /><div>
+    <div className="dr-opt"><span><b>{many(items.length)} not in the files</b>
       {note ? <span className="dr-note"> · {note}</span> : null}</span></div>
-    <div className="dr-help">Your imported list is the source of truth, so these are deleted to match it. Untick anything you want to keep.</div>
+    <div className="dr-help">Nothing here is deleted unless you tick it. You are asked to confirm before anything is deleted.</div>
     <div className="dr-bar">
-      <SelectAll checked={picked === items.length} partly={picked > 0 && picked < items.length} disabled={disabled} onChange={setAll}
-        label={picked === items.length ? "All selected" : `Select all (${items.length})`} />
-      <span className="muted" role="status">{picked} of {items.length} will be deleted{picked < items.length ? ` · ${items.length - picked} kept` : ""}</span>
+      <SelectAll checked={count === items.length} partly={count > 0 && count < items.length} disabled={disabled} onChange={setAll}
+        label={count === items.length ? "All ticked" : `Tick all (${items.length})`} />
+      <span className="muted" role="status">{count ? `${count} of ${items.length} will be deleted` : "None will be deleted"}</span>
     </div>
-    <div className="bk-table bu-table dr-table"><table><thead><tr><th className="dr-col">Delete</th><th>{noun[0].toUpperCase() + noun.slice(1)}</th><th>Also affected</th></tr></thead><tbody>
+    <div className="bk-table bu-table dr-table"><table><thead><tr><th className="dr-col">Delete</th><th>{noun[0].toUpperCase() + noun.slice(1)}</th><th>Also affected</th>
+      {onAlwaysKeep ? <th className="dr-col" /> : null}</tr></thead><tbody>
       {items.map((item) => {
-        const on = !kept.has(item.key);
+        const on = picked.has(item.key);
         return <tr key={item.key} className={on ? "dr-on" : ""}>
-          <td className="dr-col"><input type="checkbox" checked={on} disabled={disabled} aria-label={`Delete ${item.title}`} onChange={(event) => keep(item.key, !event.target.checked)} /></td>
+          <td className="dr-col"><input type="checkbox" checked={on} disabled={disabled} aria-label={`Delete ${item.title}`} onChange={(event) => pick(item.key, event.target.checked)} /></td>
           <td><b>{item.title}</b>{item.sub ? <div className="muted dr-sub">{item.sub}</div> : null}</td>
           <td className={item.warn ? "dr-warn" : "muted"}>{item.warn || "Nothing else"}</td>
+          {onAlwaysKeep ? <td className="dr-col"><button type="button" className="btn sm ghost" disabled={disabled} onClick={() => onAlwaysKeep(item)}
+            data-tip="Never offer this for deletion again (adds it to the keep list)">Always keep</button></td> : null}
         </tr>;
       })}
     </tbody></table></div>
-    <div className="dr-foot"><Icon name="shield-check" />Deleting can't be undone from the app. Use <b>Backup first</b> before importing; the admin password is asked before anything is deleted.</div>
   </div></div>;
 }

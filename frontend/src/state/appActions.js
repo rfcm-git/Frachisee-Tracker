@@ -81,9 +81,9 @@ export async function connect({ silent = false } = {}) {
 /** Connects when the app starts. */
 export const connectSaved = () => connect({ silent: true });
 
-/** Downloads every table as one JSON file. */
+/** Downloads every table as one JSON file. Returns true when the file was downloaded. */
 export async function downloadBackup() {
-  if (!hasDb()) { toast("Connect first", "err"); return; }
+  if (!hasDb()) { toast("Connect first", "err"); return false; }
   try {
     const [franchisees, stores, staff, issues] = await Promise.all([fetchAll(TABLES.franchisees), fetchAll(TABLES.stores), fetchAll(TABLES.staff), fetchAll(TABLES.issues)]);
     const onboarding = await fetchAll(TABLES.onboarding).catch(() => []);
@@ -95,8 +95,10 @@ export async function downloadBackup() {
     };
     downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }), `franchisee-tracker-backup-${localDateInput()}.json`);
     toast("Backup downloaded", "ok");
+    return true;
   } catch (error) {
     toast(errorTitle(error), "err");
+    return false;
   }
 }
 
